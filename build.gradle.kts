@@ -22,6 +22,7 @@ dependencies {
     // Только для компиляции: WorldEdit на сервере ставится отдельным плагином.
     // 7.3.6–7.3.8 — последние сборки WorldEdit под Sponge API 12 (Minecraft 1.21/1.21.1).
     compileOnly("com.sk89q.worldedit:worldedit-core:7.3.8")
+    implementation(fileTree("libs") { include("*.jar") })
 }
 
 sponge {
@@ -32,7 +33,7 @@ sponge {
         name(PluginLoaders.JAVA_PLAIN)
         version("1.0")
     }
-    plugin("we-selection-display") {
+    plugin("we_selection_display") {
         displayName("WE Selection Display")
         entrypoint("dev.selviz.SelectionDisplayPlugin")
         description("Показывает игроку его выделение WorldEdit клиентскими display-сущностями (block_display).")
@@ -47,6 +48,16 @@ sponge {
             loadOrder(PluginDependency.LoadOrder.AFTER)
             optional(false)
         }
+        dependency("localeapi") {
+            version("[7.1,)")
+            loadOrder(PluginDependency.LoadOrder.AFTER)
+            optional(false)
+        }
+        dependency("regionguard") {
+            version("[4.5,)")
+            loadOrder(PluginDependency.LoadOrder.AFTER)
+            optional(true)
+        }
     }
 }
 
@@ -55,14 +66,20 @@ minecraft {
 }
 
 val javaTarget = 21
-
-// Сборка всегда идёт на JDK 21 (плагин нацелен на Minecraft 1.21.1), даже если сам Gradle
-// запущен на более новой Java. Недостающий JDK Gradle скачает сам через foojay (settings.gradle.kts).
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(javaTarget))
+    sourceCompatibility = JavaVersion.toVersion(javaTarget)
+    targetCompatibility = JavaVersion.toVersion(javaTarget)
+    if (JavaVersion.current() < JavaVersion.toVersion(javaTarget)) {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(javaTarget))
+    }
 }
 
 tasks.withType(JavaCompile::class).configureEach {
     options.encoding = "UTF-8"
     options.release.set(javaTarget)
+}
+
+tasks.withType(AbstractArchiveTask::class).configureEach {
+    isReproducibleFileOrder = true
+    isPreserveFileTimestamps = false
 }
