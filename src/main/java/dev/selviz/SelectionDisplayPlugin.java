@@ -160,7 +160,7 @@ public final class SelectionDisplayPlugin {
 
     public void updateRegionGuardLines(ServerPlayer player, RegionGuardLines lines) {
         if(!regionGuardLines.containsKey(player.uniqueId())) regionGuardLines.put(player.uniqueId(), new ArrayList<>());
-        if(regionGuardLines.get(player.uniqueId()).stream().filter(l -> l.isComparable(lines) && l.size() == lines.size()).findFirst().isPresent()) return;
+        if(regionGuardLines.get(player.uniqueId()).stream().anyMatch(l -> l.isComparable(lines) && l.getLines().equals(lines.getLines()) && l.isDrag() == lines.isDrag() && l.isTemp() == lines.isTemp() && java.util.Objects.equals(l.getRegion(), lines.getRegion()))) return;
         regionGuardLines.get(player.uniqueId()).removeIf(l -> hide(player, l, lines, l.isComparable(lines)));
         regionGuardLines.get(player.uniqueId()).add(lines);
     }
