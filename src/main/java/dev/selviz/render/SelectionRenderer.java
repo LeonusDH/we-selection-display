@@ -68,7 +68,7 @@ public final class SelectionRenderer {
      * @param lines логические рёбра выделения; здесь они режутся на куски и отсекаются по расстоянию
      */
     public void show(final ServerPlayer player, final List<Line> lines) {
-        final View view = this.views.computeIfAbsent(player.uniqueId(), id -> new View());
+        final View view = this.views.computeIfAbsent(player.uniqueId(), _ -> new View());
         final ResourceKey world = player.world().key();
         if (view.world != null && !view.world.equals(world)) {
             // Клиент сам выбросил все сущности при смене мира — слать удаление не нужно.
@@ -113,7 +113,7 @@ public final class SelectionRenderer {
      * @param lines логические рёбра выделения; здесь они режутся на куски и отсекаются по расстоянию
      */
     public void showRegionGuard(final ServerPlayer player, final List<LineRegionGuard> lines) {
-        final View view = this.views.computeIfAbsent(player.uniqueId(), id -> new View());
+        final View view = this.views.computeIfAbsent(player.uniqueId(), _ -> new View());
         final ResourceKey world = player.world().key();
         if (view.world != null && !view.world.equals(world)) {
             // Клиент сам выбросил все сущности при смене мира — слать удаление не нужно.
@@ -160,10 +160,10 @@ public final class SelectionRenderer {
         }
     }
 
-    public void hide(final ServerPlayer player, RegionGuardLines lines) {
+    public void hide(final ServerPlayer player, RegionGuardLines inMap, RegionGuardLines lines) {
         final View view = this.views.get(player.uniqueId());
         if (view != null) {
-            hide(player, view, lines);
+            hide(player, view, inMap, lines);
         }
     }
 
@@ -189,16 +189,15 @@ public final class SelectionRenderer {
         ClientDisplays.send(player, packets);
     }
 
-    private static void hide(final ServerPlayer player, final View view, RegionGuardLines lines) {
+    private static void hide(final ServerPlayer player, final View view, RegionGuardLines inMap, RegionGuardLines lines) {
         final List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>(1);
         ClientDisplays.remove(
             view.sentRegionGuard.entrySet().stream()
-                .filter(entry -> lines.contains(entry.getKey()))
+                .filter(entry -> lines.contains(entry.getKey()) && !lines.contains(entry.getKey()))
                 .map(Map.Entry::getValue)
                 .toList(),
             packets
         );
-        view.sentRegionGuard.keySet().removeIf(lines::contains);
         ClientDisplays.send(player, packets);
     }
 
