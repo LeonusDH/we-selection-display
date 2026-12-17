@@ -1,0 +1,34 @@
+package dev.selviz.geometry;
+
+public enum LineStyleRG {
+
+    CLAIM_FIRST,
+    CLAIM_SECOND,
+    CLAIM_GRID,
+    CLAIM_EDGE,
+    
+    ARENA_FIRST,
+    ARENA_SECOND,
+    ARENA_GRID,
+    ARENA_EDGE,
+    
+    ADMIN_FIRST,
+    ADMIN_SECOND,
+    ADMIN_GRID,
+    ADMIN_EDGE,
+    
+    SUBDIVISION_FIRST,
+    SUBDIVISION_SECOND,
+    SUBDIVISION_GRID,
+    SUBDIVISION_EDGE,
+    
+    TEMP_FIRST,
+    TEMP_SECOND,
+    TEMP_GRID,
+    TEMP_EDGE,
+    DRAG_FIRST,
+    DRAG_SECOND,
+    DRAG_GRID,
+    DRAG_EDGE
+
+}

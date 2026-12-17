@@ -8,7 +8,7 @@ import java.util.List;
  */
 public record Line(double x1, double y1, double z1,
                    double x2, double y2, double z2,
-                   LineStyle style) {
+                   LineStyleWE style) {
 
     /**
      * Добавляет в {@code out} куски отрезка не длиннее {@code step}, которые проходят

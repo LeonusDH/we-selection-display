@@ -19,10 +19,16 @@ import com.sk89q.worldedit.regions.selector.CylinderRegionSelector;
 import com.sk89q.worldedit.regions.selector.EllipsoidRegionSelector;
 import com.sk89q.worldedit.regions.selector.Polygonal2DRegionSelector;
 
+import sawfowl.regionguard.api.SelectorTypes;
+import sawfowl.regionguard.api.data.Cuboid;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+
+import org.spongepowered.math.vector.Vector3i;
 
 /**
  * Превращает выделение WorldEdit в набор отрезков.
@@ -48,7 +54,7 @@ public final class SelectionShapes {
 
         // Первая точка есть почти у всех типов выделения, даже незавершённых.
         try {
-            blockOutline(selector.getPrimaryPosition(), LineStyle.PRIMARY, out);
+            blockOutline(selector.getPrimaryPosition(), LineStyleWE.PRIMARY, out);
         } catch (final IncompleteRegionException ignored) {
             // Ещё ничего не выделено.
         }
@@ -57,8 +63,8 @@ public final class SelectionShapes {
             // Сюда же попадает ExtendingCuboidRegionSelector (//sel extend).
             if (selector.isDefined()) {
                 final CuboidRegion region = (CuboidRegion) selector.getIncompleteRegion();
-                box(region.getMinimumPoint(), region.getMaximumPoint(), LineStyle.CUBOID, out);
-                blockOutline(region.getPos2(), LineStyle.SECONDARY, out);
+                box(region.getMinimumPoint(), region.getMaximumPoint(), LineStyleWE.CUBOID, out);
+                blockOutline(region.getPos2(), LineStyleWE.SECONDARY, out);
             }
         } else if (selector instanceof Polygonal2DRegionSelector poly) {
             polygon(poly.getIncompleteRegion(), out);
@@ -77,26 +83,101 @@ public final class SelectionShapes {
             }
         } else if (selector.isDefined()) {
             final Region region = selector.getIncompleteRegion();
-            box(region.getMinimumPoint(), region.getMaximumPoint(), LineStyle.OTHER, out);
+            box(region.getMinimumPoint(), region.getMaximumPoint(), LineStyleWE.OTHER, out);
         }
         return out;
+    }
+
+    public static List<LineRegionGuard> of(Cuboid cuboid, boolean isTemp, boolean isDrag, Optional<sawfowl.regionguard.api.data.Region> optRegion) {
+        return of(cuboid.getMin(), cuboid.getMax(), cuboid.getSelectorType(), isTemp, isDrag, optRegion);
+    }
+
+    public static List<LineRegionGuard> of(Vector3i first, Vector3i second, SelectorTypes selector, boolean isTemp, boolean isDrag, Optional<sawfowl.regionguard.api.data.Region> optRegion) {
+        final List<LineRegionGuard> out = new ArrayList<>();
+
+        if (first == null) return out;
+        blockOutline(first, isDrag ? LineStyleRG.DRAG_FIRST : isTemp ? LineStyleRG.TEMP_FIRST : optRegion.isPresent() ? getRegionFirst(optRegion.get()) : LineStyleRG.CLAIM_FIRST, out);
+
+        if (second == null) return out;
+        if (selector == SelectorTypes.CUBOID) {
+            // Сюда же попадает ExtendingCuboidRegionSelector (//sel extend).
+                box(first.min(second), first.max(second), isDrag ? LineStyleRG.DRAG_FIRST : isTemp ? LineStyleRG.TEMP_FIRST : optRegion.isPresent() ? getRegionEdge(optRegion.get(), isTemp) : LineStyleRG.CLAIM_GRID, out);
+                blockOutline(second, isDrag ? LineStyleRG.DRAG_FIRST : isTemp ? LineStyleRG.TEMP_FIRST : optRegion.isPresent() ? getRegionSecond(optRegion.get()) : LineStyleRG.CLAIM_SECOND, out);
+        } else if (selector == SelectorTypes.FLAT) {
+            polygon(Cuboid.builder(selector).setPosition(first, true).setPosition(second, false).build(), out, selector, isTemp, isDrag, optRegion);
+        }
+        return out;
+    }
+
+    private static LineStyleRG getRegionFirst(sawfowl.regionguard.api.data.Region region) {
+        switch (region.getType()) {
+        case ADMIN: return LineStyleRG.ADMIN_FIRST;
+        case ARENA: return LineStyleRG.ARENA_FIRST;
+        case CLAIM: return LineStyleRG.CLAIM_FIRST;
+        case SUBDIVISION: return LineStyleRG.SUBDIVISION_FIRST;
+        default:
+        return LineStyleRG.CLAIM_FIRST;
+        }
+    }
+
+    private static LineStyleRG getRegionSecond(sawfowl.regionguard.api.data.Region region) {
+        switch (region.getType()) {
+        case ADMIN: return LineStyleRG.ADMIN_SECOND;
+        case ARENA: return LineStyleRG.ARENA_SECOND;
+        case CLAIM: return LineStyleRG.CLAIM_SECOND;
+        case SUBDIVISION: return LineStyleRG.SUBDIVISION_SECOND;
+        default:
+        return LineStyleRG.CLAIM_SECOND;
+        }
+    }
+
+    // Раскоментировать если нужно будет рисовать стены выделения
+    /*private static LineStyleRG getRegionGrid(sawfowl.regionguard.api.data.Region region, boolean temp) {
+        if(temp || region == null) return LineStyleRG.TEMP_GRID;
+        switch (region.getType()) {
+            case ADMIN: return LineStyleRG.ADMIN_GRID;
+            case ARENA: return LineStyleRG.ARENA_GRID;
+            case CLAIM: return LineStyleRG.CLAIM_GRID;
+            case SUBDIVISION: return LineStyleRG.SUBDIVISION_GRID;
+            default: return LineStyleRG.CLAIM_SECOND;
+        }
+    }*/
+
+    private static LineStyleRG getRegionEdge(sawfowl.regionguard.api.data.Region region, boolean temp) {
+        if(temp || region == null) return LineStyleRG.TEMP_EDGE;
+        switch (region.getType()) {
+            case ADMIN: return LineStyleRG.ADMIN_EDGE;
+            case ARENA: return LineStyleRG.ARENA_EDGE;
+            case CLAIM: return LineStyleRG.CLAIM_EDGE;
+            case SUBDIVISION: return LineStyleRG.SUBDIVISION_EDGE;
+            default:  return LineStyleRG.CLAIM_SECOND;
+        }
     }
 
     // ------------------------------------------------------------------ фигуры
 
     /** Рёбра параллелепипеда, охватывающего блоки от min до max включительно. */
-    private static void box(final BlockVector3 min, final BlockVector3 max, final LineStyle style, final List<Line> out) {
+    private static void box(final BlockVector3 min, final BlockVector3 max, final LineStyleWE style, final List<Line> out) {
         box(min.x(), min.y(), min.z(), max.x() + 1, max.y() + 1, max.z() + 1, style, out);
     }
 
-    private static void blockOutline(final BlockVector3 pos, final LineStyle style, final List<Line> out) {
+    private static void box(final Vector3i min, final Vector3i max, final LineStyleRG style, final List<LineRegionGuard> out) {
+        box(min.x(), min.y(), min.z(), max.x() + 1, max.y() + 1, max.z() + 1, style, out);
+    }
+
+    private static void blockOutline(final BlockVector3 pos, final LineStyleWE style, final List<Line> out) {
         final double e = MARKER_INFLATE;
         box(pos.x() - e, pos.y() - e, pos.z() - e, pos.x() + 1 + e, pos.y() + 1 + e, pos.z() + 1 + e, style, out);
     }
 
+    private static void blockOutline(final Vector3i pos, final LineStyleRG style, final List<LineRegionGuard> out) {
+        final double e = MARKER_INFLATE;
+        boxRegionGuard(pos.x() - e, pos.y() - e, pos.z() - e, pos.x() + 1 + e, pos.y() + 1 + e, pos.z() + 1 + e, style, out);
+    }
+
     private static void box(final double x1, final double y1, final double z1,
                             final double x2, final double y2, final double z2,
-                            final LineStyle style, final List<Line> out) {
+                            final LineStyleWE style, final List<Line> out) {
         // 4 ребра вдоль X
         out.add(new Line(x1, y1, z1, x2, y1, z1, style));
         out.add(new Line(x1, y2, z1, x2, y2, z1, style));
@@ -114,6 +195,46 @@ public final class SelectionShapes {
         out.add(new Line(x2, y2, z1, x2, y2, z2, style));
     }
 
+    private static void box(final double x1, final double y1, final double z1,
+                            final double x2, final double y2, final double z2,
+                            final LineStyleRG style, final List<LineRegionGuard> out) {
+        // 4 ребра вдоль X
+        out.add(new LineRegionGuard(x1, y1, z1, x2, y1, z1, style));
+        out.add(new LineRegionGuard(x1, y2, z1, x2, y2, z1, style));
+        out.add(new LineRegionGuard(x1, y1, z2, x2, y1, z2, style));
+        out.add(new LineRegionGuard(x1, y2, z2, x2, y2, z2, style));
+        // 4 ребра вдоль Y
+        out.add(new LineRegionGuard(x1, y1, z1, x1, y2, z1, style));
+        out.add(new LineRegionGuard(x2, y1, z1, x2, y2, z1, style));
+        out.add(new LineRegionGuard(x1, y1, z2, x1, y2, z2, style));
+        out.add(new LineRegionGuard(x2, y1, z2, x2, y2, z2, style));
+        // 4 ребра вдоль Z
+        out.add(new LineRegionGuard(x1, y1, z1, x1, y1, z2, style));
+        out.add(new LineRegionGuard(x2, y1, z1, x2, y1, z2, style));
+        out.add(new LineRegionGuard(x1, y2, z1, x1, y2, z2, style));
+        out.add(new LineRegionGuard(x2, y2, z1, x2, y2, z2, style));
+    }
+
+    private static void boxRegionGuard(final double x1, final double y1, final double z1,
+                            final double x2, final double y2, final double z2,
+                            final LineStyleRG style, final List<LineRegionGuard> out) {
+        // 4 ребра вдоль X
+        out.add(new LineRegionGuard(x1, y1, z1, x2, y1, z1, style));
+        out.add(new LineRegionGuard(x1, y2, z1, x2, y2, z1, style));
+        out.add(new LineRegionGuard(x1, y1, z2, x2, y1, z2, style));
+        out.add(new LineRegionGuard(x1, y2, z2, x2, y2, z2, style));
+        // 4 ребра вдоль Y
+        out.add(new LineRegionGuard(x1, y1, z1, x1, y2, z1, style));
+        out.add(new LineRegionGuard(x2, y1, z1, x2, y2, z1, style));
+        out.add(new LineRegionGuard(x1, y1, z2, x1, y2, z2, style));
+        out.add(new LineRegionGuard(x2, y1, z2, x2, y2, z2, style));
+        // 4 ребра вдоль Z
+        out.add(new LineRegionGuard(x1, y1, z1, x1, y1, z2, style));
+        out.add(new LineRegionGuard(x2, y1, z1, x2, y1, z2, style));
+        out.add(new LineRegionGuard(x1, y2, z1, x1, y2, z2, style));
+        out.add(new LineRegionGuard(x2, y2, z1, x2, y2, z2, style));
+    }
+
     /** //sel poly: вертикальные стойки в каждой точке и контур сверху/снизу (по центрам блоков). */
     private static void polygon(final Polygonal2DRegion region, final List<Line> out) {
         final List<BlockVector2> points = region.getPoints();
@@ -123,7 +244,7 @@ public final class SelectionShapes {
         final double bottom = region.getMinimumY();
         final double top = region.getMaximumY() + 1;
         for (final BlockVector2 p : points) {
-            out.add(new Line(p.x() + 0.5, bottom, p.z() + 0.5, p.x() + 0.5, top, p.z() + 0.5, LineStyle.POLYGON));
+            out.add(new Line(p.x() + 0.5, bottom, p.z() + 0.5, p.x() + 0.5, top, p.z() + 0.5, LineStyleWE.POLYGON));
         }
         if (points.size() < 2) {
             return;
@@ -132,8 +253,30 @@ public final class SelectionShapes {
         for (int i = 0; i < edges; i++) {
             final BlockVector2 a = points.get(i);
             final BlockVector2 b = points.get((i + 1) % points.size());
-            out.add(new Line(a.x() + 0.5, bottom, a.z() + 0.5, b.x() + 0.5, bottom, b.z() + 0.5, LineStyle.POLYGON));
-            out.add(new Line(a.x() + 0.5, top, a.z() + 0.5, b.x() + 0.5, top, b.z() + 0.5, LineStyle.POLYGON));
+            out.add(new Line(a.x() + 0.5, bottom, a.z() + 0.5, b.x() + 0.5, bottom, b.z() + 0.5, LineStyleWE.POLYGON));
+            out.add(new Line(a.x() + 0.5, top, a.z() + 0.5, b.x() + 0.5, top, b.z() + 0.5, LineStyleWE.POLYGON));
+        }
+    }
+
+    private static void polygon(final Cuboid cuboid, final List<LineRegionGuard> out, SelectorTypes selector, boolean isTemp, boolean isDrag, Optional<sawfowl.regionguard.api.data.Region> optRegion) {
+        final List<Vector3i> points = cuboid.getAllCorners();
+        if (points.isEmpty()) {
+            return;
+        }
+        final double bottom = cuboid.getMin().y();
+        final double top = cuboid.getMax().y() + 1;
+        for (final Vector3i p : points) {
+            out.add(new LineRegionGuard(p.x() + 0.5, bottom, p.z() + 0.5, p.x() + 0.5, top, p.z() + 0.5, isDrag ? LineStyleRG.DRAG_EDGE : getRegionEdge(optRegion.orElse(null), isTemp)));
+        }
+        if (points.size() < 2) {
+            return;
+        }
+        final int edges = points.size() >= 3 ? points.size() : 1; // 2 точки — одно ребро, 3+ — замкнутый контур
+        for (int i = 0; i < edges; i++) {
+            final Vector3i a = points.get(i);
+            final Vector3i b = points.get((i + 1) % points.size());
+            out.add(new LineRegionGuard(a.x() + 0.5, bottom, a.z() + 0.5, b.x() + 0.5, bottom, b.z() + 0.5, isDrag ? LineStyleRG.DRAG_EDGE : getRegionEdge(optRegion.orElse(null), isTemp)));
+            out.add(new LineRegionGuard(a.x() + 0.5, top, a.z() + 0.5, b.x() + 0.5, top, b.z() + 0.5, isDrag ? LineStyleRG.DRAG_EDGE : getRegionEdge(optRegion.orElse(null), isTemp)));
         }
     }
 
@@ -148,12 +291,12 @@ public final class SelectionShapes {
         final double bottom = region.getMinimumY();
         final double top = region.getMaximumY() + 1;
 
-        ellipse(cx, bottom, cz, rx, 0, 0, 0, 0, rz, segments, LineStyle.CYLINDER, out);
-        ellipse(cx, top, cz, rx, 0, 0, 0, 0, rz, segments, LineStyle.CYLINDER, out);
-        out.add(new Line(cx + rx, bottom, cz, cx + rx, top, cz, LineStyle.CYLINDER));
-        out.add(new Line(cx - rx, bottom, cz, cx - rx, top, cz, LineStyle.CYLINDER));
-        out.add(new Line(cx, bottom, cz + rz, cx, top, cz + rz, LineStyle.CYLINDER));
-        out.add(new Line(cx, bottom, cz - rz, cx, top, cz - rz, LineStyle.CYLINDER));
+        ellipse(cx, bottom, cz, rx, 0, 0, 0, 0, rz, segments, LineStyleWE.CYLINDER, out);
+        ellipse(cx, top, cz, rx, 0, 0, 0, 0, rz, segments, LineStyleWE.CYLINDER, out);
+        out.add(new Line(cx + rx, bottom, cz, cx + rx, top, cz, LineStyleWE.CYLINDER));
+        out.add(new Line(cx - rx, bottom, cz, cx - rx, top, cz, LineStyleWE.CYLINDER));
+        out.add(new Line(cx, bottom, cz + rz, cx, top, cz + rz, LineStyleWE.CYLINDER));
+        out.add(new Line(cx, bottom, cz - rz, cx, top, cz - rz, LineStyleWE.CYLINDER));
     }
 
     /** //sel ellipsoid и //sel sphere: три «экватора» в плоскостях XZ, XY и YZ. */
@@ -167,9 +310,9 @@ public final class SelectionShapes {
         final double ry = radius.y() + 0.5;
         final double rz = radius.z() + 0.5;
 
-        ellipse(cx, cy, cz, rx, 0, 0, 0, 0, rz, segments, LineStyle.ELLIPSOID, out);
-        ellipse(cx, cy, cz, rx, 0, 0, 0, ry, 0, segments, LineStyle.ELLIPSOID, out);
-        ellipse(cx, cy, cz, 0, 0, rz, 0, ry, 0, segments, LineStyle.ELLIPSOID, out);
+        ellipse(cx, cy, cz, rx, 0, 0, 0, 0, rz, segments, LineStyleWE.ELLIPSOID, out);
+        ellipse(cx, cy, cz, rx, 0, 0, 0, ry, 0, segments, LineStyleWE.ELLIPSOID, out);
+        ellipse(cx, cy, cz, 0, 0, rz, 0, ry, 0, segments, LineStyleWE.ELLIPSOID, out);
     }
 
     /** //sel convex: рёбра треугольников оболочки, а пока оболочки нет — рамки вокруг вершин. */
@@ -177,7 +320,7 @@ public final class SelectionShapes {
         final var triangles = region.getTriangles();
         if (triangles.isEmpty()) {
             for (final BlockVector3 v : region.getVertices()) {
-                blockOutline(v, LineStyle.CONVEX, out);
+                blockOutline(v, LineStyleWE.CONVEX, out);
             }
             return;
         }
@@ -191,7 +334,7 @@ public final class SelectionShapes {
                 // Set.of бросает исключение на одинаковых элементах, а вырожденное ребро и не нужно.
                 if (!a.equals(b) && seen.add(Set.of(a, b))) {
                     out.add(new Line(a.x() + 0.5, a.y() + 0.5, a.z() + 0.5,
-                        b.x() + 0.5, b.y() + 0.5, b.z() + 0.5, LineStyle.CONVEX));
+                        b.x() + 0.5, b.y() + 0.5, b.z() + 0.5, LineStyleWE.CONVEX));
                 }
             }
         }
@@ -204,7 +347,7 @@ public final class SelectionShapes {
     private static void ellipse(final double cx, final double cy, final double cz,
                                 final double ux, final double uy, final double uz,
                                 final double vx, final double vy, final double vz,
-                                final int segments, final LineStyle style, final List<Line> out) {
+                                final int segments, final LineStyleWE style, final List<Line> out) {
         final int n = Math.max(8, segments);
         double px = cx + ux;
         double py = cy + uy;

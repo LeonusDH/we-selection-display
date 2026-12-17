@@ -1,7 +1,8 @@
 package dev.selviz.render;
 
-import dev.selviz.Settings;
+import dev.selviz.config.Config;
 import dev.selviz.geometry.Line;
+import dev.selviz.geometry.LineRegionGuard;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -58,7 +59,53 @@ public final class ClientDisplays {
      *
      * @return id сущности на клиенте или {@code -1}, если отрезок вырожденный
      */
-    public static int spawn(final ServerPlayer player, final Line line, final LineLook look, final Settings settings,
+    public static int spawn(final ServerPlayer player, final Line line, final LineLook look, final Config settings,
+                            final List<Packet<? super ClientGamePacketListener>> out) {
+        final double dx = line.x2() - line.x1();
+        final double dy = line.y2() - line.y1();
+        final double dz = line.z2() - line.z1();
+        final double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < EPS) {
+            return -1;
+        }
+
+        final BlockDisplay display = player.world().createEntity(EntityTypes.BLOCK_DISPLAY,
+            new Vector3d(line.x1(), line.y1(), line.z1()));
+        display.offer(Keys.BLOCK_STATE, look.block());
+        display.offer(Keys.TRANSFORM, transform(dx / length, dy / length, dz / length, length, settings.lineThickness));
+        display.offer(Keys.VIEW_RANGE, settings.viewRange);
+        if (settings.fullBright) {
+            // Первый же ключ освещения выставляет оба канала: незаданный становится 15.
+            display.offer(Keys.BLOCK_LIGHT, 15);
+            display.offer(Keys.SKY_LIGHT, 15);
+        }
+
+        final Entity entity = (Entity) display;
+        if (settings.glow) {
+            display.offer(Keys.IS_GLOWING, true);
+            if (GLOW_COLOR != null && look.glowColor() >= 0) {
+                entity.getEntityData().set(GLOW_COLOR, look.glowColor());
+            }
+        }
+
+        out.add(new ClientboundAddEntityPacket(
+            entity.getId(), entity.getUUID(),
+            line.x1(), line.y1(), line.z1(),
+            0f, 0f,
+            entity.getType(), 0, Vec3.ZERO, 0.0));
+        final List<SynchedEntityData.DataValue<?>> data = entity.getEntityData().getNonDefaultValues();
+        if (data != null) {
+            out.add(new ClientboundSetEntityDataPacket(entity.getId(), data));
+        }
+        return entity.getId();
+    }
+
+    /**
+     * Добавляет в {@code out} пакеты, создающие у игрока брусок вдоль отрезка.
+     *
+     * @return id сущности на клиенте или {@code -1}, если отрезок вырожденный
+     */
+    public static int spawn(final ServerPlayer player, final LineRegionGuard line, final LineLook look, final Config settings,
                             final List<Packet<? super ClientGamePacketListener>> out) {
         final double dx = line.x2() - line.x1();
         final double dy = line.y2() - line.y1();
