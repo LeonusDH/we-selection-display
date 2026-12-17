@@ -5,7 +5,7 @@ plugins {
     `java-library`
     id("org.spongepowered.gradle.plugin") version "2.5.1"
     // Классы Minecraft (Mojang-имена) для компиляции: пакеты отправляются напрямую.
-    id("org.spongepowered.gradle.vanilla") version "0.2.2"
+    id("org.spongepowered.gradle.vanilla") version "0.3.2-SNAPSHOT"
 }
 
 group = "dev.selviz"
@@ -20,14 +20,14 @@ repositories {
 
 dependencies {
     // Только для компиляции: WorldEdit на сервере ставится отдельным плагином.
-    // 7.3.6–7.3.8 — последние сборки WorldEdit под Sponge API 12 (Minecraft 1.21/1.21.1).
-    compileOnly("com.sk89q.worldedit:worldedit-core:7.3.8")
+    // 7.4.5–7.4.6 — последние сборки WorldEdit под Sponge API 12 (Minecraft 1.21/1.21.1).
+    compileOnly("com.sk89q.worldedit:worldedit-core:7.4.5")
     implementation(fileTree("libs") { include("*.jar") })
 }
 
 sponge {
-    apiVersion("12.0.0")
-    minecraftVersion("1.21.1")
+    apiVersion("20.0.0-SNAPSHOT")
+    minecraftVersion("26.2")
     license("MIT")
     loader {
         name(PluginLoaders.JAVA_PLAIN)
@@ -42,9 +42,9 @@ sponge {
             optional(false)
         }
         dependency("worldedit") {
-            // Диапазон версий в формате Maven. WorldEdit для Sponge API 12 — это 7.3.6–7.3.8,
-            // версия в его метаданных выглядит как "7.3.8+<коммит>".
-            version("[7.3.6,)")
+            // Диапазон версий в формате Maven. WorldEdit для Sponge API 20 — это 7.4.5–7.4.6,
+            // версия в его метаданных выглядит как "7.4.5+<коммит>".
+            version("[7.4.5,)")
             loadOrder(PluginDependency.LoadOrder.AFTER)
             optional(false)
         }
@@ -62,10 +62,10 @@ sponge {
 }
 
 minecraft {
-    version("1.21.1")
+    version("26.2")
 }
 
-val javaTarget = 21
+val javaTarget = 25
 java {
     sourceCompatibility = JavaVersion.toVersion(javaTarget)
     targetCompatibility = JavaVersion.toVersion(javaTarget)

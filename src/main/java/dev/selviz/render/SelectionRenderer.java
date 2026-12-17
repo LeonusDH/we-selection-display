@@ -160,10 +160,10 @@ public final class SelectionRenderer {
         }
     }
 
-    public void hide(final ServerPlayer player, RegionGuardLines lines) {
+    public void hide(final ServerPlayer player, RegionGuardLines inMap, RegionGuardLines lines) {
         final View view = this.views.get(player.uniqueId());
         if (view != null) {
-            hide(player, view, lines);
+            hide(player, view, inMap, lines);
         }
     }
 
@@ -189,16 +189,9 @@ public final class SelectionRenderer {
         ClientDisplays.send(player, packets);
     }
 
-    private static void hide(final ServerPlayer player, final View view, RegionGuardLines lines) {
+    private static void hide(final ServerPlayer player, final View view, RegionGuardLines inMap, RegionGuardLines lines) {
         final List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>(1);
-        ClientDisplays.remove(
-            view.sentRegionGuard.entrySet().stream()
-                .filter(entry -> lines.contains(entry.getKey()))
-                .map(Map.Entry::getValue)
-                .toList(),
-            packets
-        );
-        view.sentRegionGuard.keySet().removeIf(lines::contains);
+        ClientDisplays.remove(view.sentRegionGuard.entrySet().stream().filter(entry -> inMap.contains(entry.getKey()) && !lines.contains(entry.getKey())).map(entry -> entry.getValue()).toList(), packets);
         ClientDisplays.send(player, packets);
     }
 

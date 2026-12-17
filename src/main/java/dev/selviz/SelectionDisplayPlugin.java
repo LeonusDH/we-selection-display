@@ -160,7 +160,6 @@ public final class SelectionDisplayPlugin {
 
     public void updateRegionGuardLines(ServerPlayer player, RegionGuardLines lines) {
         if(!regionGuardLines.containsKey(player.uniqueId())) regionGuardLines.put(player.uniqueId(), new ArrayList<>());
-        if(regionGuardLines.get(player.uniqueId()).stream().anyMatch(l -> l.isComparable(lines) && l.size() == lines.size())) return;
         regionGuardLines.get(player.uniqueId()).removeIf(l -> hide(player, l, lines, l.isComparable(lines)));
         regionGuardLines.get(player.uniqueId()).add(lines);
     }
@@ -188,7 +187,7 @@ public final class SelectionDisplayPlugin {
     }
 
     private boolean hide(ServerPlayer player, RegionGuardLines inMap, RegionGuardLines newList, boolean comparable) {
-        if(comparable) this.renderer.hide(player, inMap);
+        if(comparable) this.renderer.hide(player, inMap, newList);
         return comparable;
     }
 
