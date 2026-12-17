@@ -68,7 +68,7 @@ public final class SelectionRenderer {
      * @param lines логические рёбра выделения; здесь они режутся на куски и отсекаются по расстоянию
      */
     public void show(final ServerPlayer player, final List<Line> lines) {
-        final View view = this.views.computeIfAbsent(player.uniqueId(), id -> new View());
+        final View view = this.views.computeIfAbsent(player.uniqueId(), _ -> new View());
         final ResourceKey world = player.world().key();
         if (view.world != null && !view.world.equals(world)) {
             // Клиент сам выбросил все сущности при смене мира — слать удаление не нужно.
@@ -113,7 +113,7 @@ public final class SelectionRenderer {
      * @param lines логические рёбра выделения; здесь они режутся на куски и отсекаются по расстоянию
      */
     public void showRegionGuard(final ServerPlayer player, final List<LineRegionGuard> lines) {
-        final View view = this.views.computeIfAbsent(player.uniqueId(), id -> new View());
+        final View view = this.views.computeIfAbsent(player.uniqueId(), _ -> new View());
         final ResourceKey world = player.world().key();
         if (view.world != null && !view.world.equals(world)) {
             // Клиент сам выбросил все сущности при смене мира — слать удаление не нужно.
