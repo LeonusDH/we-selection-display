@@ -191,7 +191,14 @@ public final class SelectionRenderer {
 
     private static void hide(final ServerPlayer player, final View view, RegionGuardLines lines) {
         final List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>(1);
-        final List<Integer> removed = new ArrayList<>(); view.sentRegionGuard.entrySet().removeIf(entry -> { if (lines.contains(entry.getKey())) { removed.add(entry.getValue()); return true; } return false; }); ClientDisplays.remove(removed, packets);
+        ClientDisplays.remove(
+            view.sentRegionGuard.entrySet().stream()
+                .filter(entry -> lines.contains(entry.getKey()))
+                .map(Map.Entry::getValue)
+                .toList(),
+            packets
+        );
+        view.sentRegionGuard.keySet().removeIf(lines::contains);
         ClientDisplays.send(player, packets);
     }
 
